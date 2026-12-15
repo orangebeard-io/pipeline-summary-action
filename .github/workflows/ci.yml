@@ -1,0 +1,22 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Lint the shell script
+        run: shellcheck scripts/install.sh
+      - name: The action file is valid YAML with the documented inputs
+        run: |
+          python3 - <<'PY'
+          import yaml
+          action = yaml.safe_load(open("action.yml"))
+          assert action["runs"]["using"] == "composite"
+          assert action["inputs"]["token"]["required"] is True
+          PY

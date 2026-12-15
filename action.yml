@@ -1,0 +1,59 @@
+name: Orangebeard pipeline summary
+description: Shows the Orangebeard test runs of a workflow in the job summary and in one comment on the pull request.
+author: Orangebeard
+branding:
+  icon: check-circle
+  color: orange
+
+inputs:
+  token:
+    description: Orangebeard personal access token with the LISTENER or DATA scope. Store it as a secret.
+    required: true
+  run-info-file:
+    description: The file the Orangebeard clients appended to. Defaults to the ORANGEBEARD_RUN_INFO_FILE environment variable.
+    required: false
+    default: ''
+  timeout:
+    description: How long to wait for each run to be processed.
+    required: false
+    default: 2m
+  comment:
+    description: Comment on the pull request ("true" or "false"). Needs pull-requests write permission.
+    required: false
+    default: 'true'
+  key:
+    description: Tells apart several summary steps in one workflow. Each key has its own comment.
+    required: false
+    default: ''
+  github-token:
+    description: Token used to comment on the pull request.
+    required: false
+    default: ${{ github.token }}
+  version:
+    description: Version of the orangebeard-pipeline-summary CLI to use, for example 1.2.3. Defaults to the latest release.
+    required: false
+    default: latest
+
+runs:
+  using: composite
+  steps:
+    - name: Orangebeard pipeline summary
+      shell: bash
+      env:
+        ORANGEBEARD_TOKEN: ${{ inputs.token }}
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+        ORANGEBEARD_PS_VERSION: ${{ inputs.version }}
+        INPUT_RUN_INFO_FILE: ${{ inputs.run-info-file }}
+        INPUT_TIMEOUT: ${{ inputs.timeout }}
+        INPUT_COMMENT: ${{ inputs.comment }}
+        INPUT_KEY: ${{ inputs.key }}
+      run: |
+        # Reporting never fails the job: every problem becomes a warning.
+        if ! bin="$(bash "$GITHUB_ACTION_PATH/scripts/install.sh" "$RUNNER_TEMP/orangebeard-pipeline-summary")"; then
+          echo "::warning::The Orangebeard pipeline summary could not be installed, so no summary was made."
+          exit 0
+        fi
+        args=(--platform github --timeout "$INPUT_TIMEOUT" "--comment=$INPUT_COMMENT")
+        [ -n "$INPUT_RUN_INFO_FILE" ] && args+=(--run-info-file "$INPUT_RUN_INFO_FILE")
+        [ -n "$INPUT_KEY" ] && args+=(--key "$INPUT_KEY")
+        "$bin" "${args[@]}" || echo "::warning::The Orangebeard pipeline summary failed."
