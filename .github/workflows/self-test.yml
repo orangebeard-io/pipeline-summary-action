@@ -1,0 +1,43 @@
+name: Self test
+
+# Runs the action against a fake Orangebeard endpoint on localhost, so the job summary shows a real rendering
+# without an Orangebeard account or token.
+on:
+  push:
+    branches: ['4889-*']
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  self-test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Start a fake Orangebeard endpoint
+        run: |
+          export ORANGEBEARD_RUN_INFO_FILE="$RUNNER_TEMP/orangebeard-run-info.jsonl"
+          echo "ORANGEBEARD_RUN_INFO_FILE=$ORANGEBEARD_RUN_INFO_FILE" >> "$GITHUB_ENV"
+          site="$RUNNER_TEMP/fake/acme/test-results/pipeline/demo/test-run"
+          mkdir -p "$site/run-passed" "$site/run-failed"
+          cat > "$site/run-passed/summary" <<'JSON'
+          {"testRunId":101,"testRunUUID":"run-passed","testSetName":"API tests","status":"PASSED","startTime":"2026-01-01T10:00:00Z","endTime":"2026-01-01T10:01:05Z","passed":42,"failed":0,"skipped":1,"interrupted":0,"url":"https://app.orangebeard.io/acme/p/demo/test-results/101"}
+          JSON
+          cat > "$site/run-failed/summary" <<'JSON'
+          {"testRunId":102,"testRunUUID":"run-failed","testSetName":"UI tests","status":"FAILED","startTime":"2026-01-01T10:00:00Z","endTime":"2026-01-01T10:12:30Z","passed":30,"failed":4,"skipped":2,"interrupted":1,"url":"https://app.orangebeard.io/acme/p/demo/test-results/102"}
+          JSON
+          (cd "$RUNNER_TEMP/fake" && python3 -m http.server 8099 --bind 127.0.0.1 >/dev/null 2>&1 &)
+          sleep 2
+          endpoint="http://127.0.0.1:8099/acme"
+          {
+            echo '{"testRunUUID":"run-passed","testRunId":101,"status":"ACCEPTED","project":"demo","endpoint":"'$endpoint'"}'
+            echo '{"testRunUUID":"run-failed","testRunId":102,"status":"ACCEPTED","project":"demo","endpoint":"'$endpoint'"}'
+            echo '{"testRunUUID":"gone","testRunId":103,"status":"ACCEPTED","project":"demo","endpoint":"'$endpoint'"}'
+            echo '{"testRunUUID":null,"status":"NOT_STARTED","project":"demo","endpoint":"'$endpoint'","reason":"HTTP 401"}'
+          } > "$ORANGEBEARD_RUN_INFO_FILE"
+      - uses: ./
+        with:
+          token: not-a-real-token
+          timeout: 20s
