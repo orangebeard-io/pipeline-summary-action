@@ -41,14 +41,3 @@ jobs:
         with:
           token: not-a-real-token
           timeout: 20s
-      - name: Debug - run the CLI directly
-        if: always()
-        env:
-          ORANGEBEARD_TOKEN: not-a-real-token
-        run: |
-          bin="$(bash scripts/install.sh "$RUNNER_TEMP/ps-debug")"
-          "$bin" --version
-          "$bin" --platform none --timeout 20s
-          echo "--- step summary file: $GITHUB_STEP_SUMMARY"
-          "$bin" --platform github --timeout 20s; echo "exit $?"
-          wc -c "$GITHUB_STEP_SUMMARY"
