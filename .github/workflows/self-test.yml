@@ -14,12 +14,12 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-    env:
-      ORANGEBEARD_RUN_INFO_FILE: ${{ runner.temp }}/orangebeard-run-info.jsonl
     steps:
       - uses: actions/checkout@v7
       - name: Start a fake Orangebeard endpoint
         run: |
+          export ORANGEBEARD_RUN_INFO_FILE="$RUNNER_TEMP/orangebeard-run-info.jsonl"
+          echo "ORANGEBEARD_RUN_INFO_FILE=$ORANGEBEARD_RUN_INFO_FILE" >> "$GITHUB_ENV"
           site="$RUNNER_TEMP/fake/acme/test-results/pipeline/demo/test-run"
           mkdir -p "$site/run-passed" "$site/run-failed"
           cat > "$site/run-passed/summary" <<'JSON'
