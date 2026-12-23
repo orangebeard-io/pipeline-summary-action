@@ -10,7 +10,14 @@ on:
 
 jobs:
   self-test:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     permissions:
       contents: read
       pull-requests: write
@@ -41,3 +48,10 @@ jobs:
         with:
           token: not-a-real-token
           timeout: 20s
+          key: ${{ matrix.os }}
+      # the action only warns when the installation fails, so check that the CLI is there
+      - name: The CLI is installed
+        run: |
+          bin="$RUNNER_TEMP/orangebeard-pipeline-summary/orangebeard-pipeline-summary"
+          [ "$RUNNER_OS" = Windows ] && bin="$bin.exe"
+          test -x "$bin"
